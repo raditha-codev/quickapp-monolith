@@ -45,7 +45,7 @@ namespace QuickApp.Server.Controllers
 
                 foreach (var customer in allCustomers)
                     customer.Orders = ordersByCustomer[customer.Id]
-                        .Select(o => new OrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
+                        .Select(o => new CustomerOrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
                         .ToList();
             }
             catch (OrderServiceException ex)

@@ -18,7 +18,14 @@ namespace QuickApp.Server.ViewModels.Shop
         public string? City { get; set; }
         public string? Gender { get; set; }
 
-        public ICollection<OrderVM>? Orders { get; set; }
+        public ICollection<CustomerOrderVM>? Orders { get; set; }
+    }
+
+    public class CustomerOrderVM
+    {
+        public int Id { get; set; }
+        public decimal Discount { get; set; }
+        public string? Comments { get; set; }
     }
 
     public class CustomerViewModelValidator : AbstractValidator<CustomerVM>
