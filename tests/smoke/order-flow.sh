@@ -11,8 +11,10 @@ QUICKAPP_PASSWORD="${QUICKAPP_PASSWORD:-tempP@ss123}"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 if [[ "${1:-}" == "--compose" ]]; then
-  trap 'docker compose -f "$REPO_ROOT/docker-compose.yml" down -v >/dev/null 2>&1' EXIT
-  docker compose -f "$REPO_ROOT/docker-compose.yml" up --build -d
+  # Separate project name so the throwaway volumes never touch the `docker compose up` dev stack.
+  compose=(docker compose -p quickapp-smoke -f "$REPO_ROOT/docker-compose.yml")
+  trap '"${compose[@]}" down -v >/dev/null 2>&1' EXIT
+  "${compose[@]}" up --build -d
 fi
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
