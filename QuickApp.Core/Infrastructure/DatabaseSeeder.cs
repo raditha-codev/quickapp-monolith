@@ -16,9 +16,16 @@ namespace QuickApp.Core.Infrastructure
     public class DatabaseSeeder(ApplicationDbContext dbContext, ILogger<DatabaseSeeder> logger,
         IUserAccountService userAccountService, IUserRoleService userRoleService) : IDatabaseSeeder
     {
+        private const string SqliteProviderName = "Microsoft.EntityFrameworkCore.Sqlite";
+
         public async Task SeedAsync()
         {
-            await dbContext.Database.MigrateAsync();
+            // SQL Server migrations are provider specific; SQLite (local/docker dev) creates the schema from the model.
+            if (dbContext.Database.ProviderName == SqliteProviderName)
+                await dbContext.Database.EnsureCreatedAsync();
+            else
+                await dbContext.Database.MigrateAsync();
+
             await SeedDefaultUsersAsync();
             await SeedDemoDataAsync();
         }
@@ -176,41 +183,7 @@ namespace QuickApp.Core.Infrastructure
                     ProductCategory = prodCat_1
                 };
 
-                var ordr_1 = new Order
-                {
-                    Discount = 500,
-                    Cashier = await dbContext.Users.OrderBy(u => u.UserName).FirstAsync(),
-                    Customer = cust_1
-                };
-
-                var ordr_2 = new Order
-                {
-                    Cashier = await dbContext.Users.OrderBy(u => u.UserName).FirstAsync(),
-                    Customer = cust_2
-                };
-
-                ordr_1.OrderDetails.Add(new()
-                {
-                    UnitPrice = prod_1.SellingPrice,
-                    Quantity = 1,
-                    Product = prod_1,
-                    Order = ordr_1
-                });
-                ordr_1.OrderDetails.Add(new()
-                {
-                    UnitPrice = prod_2.SellingPrice,
-                    Quantity = 1,
-                    Product = prod_2,
-                    Order = ordr_1
-                });
-
-                ordr_2.OrderDetails.Add(new()
-                {
-                    UnitPrice = prod_2.SellingPrice,
-                    Quantity = 1,
-                    Product = prod_2,
-                    Order = ordr_2
-                });
+                // Demo orders are owned and seeded by the standalone order-service.
 
                 dbContext.Customers.Add(cust_1);
                 dbContext.Customers.Add(cust_2);
@@ -219,9 +192,6 @@ namespace QuickApp.Core.Infrastructure
 
                 dbContext.Products.Add(prod_1);
                 dbContext.Products.Add(prod_2);
-
-                dbContext.Orders.Add(ordr_1);
-                dbContext.Orders.Add(ordr_2);
 
                 await dbContext.SaveChangesAsync();
 

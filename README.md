@@ -1,4 +1,4 @@
-# **QuickApp** - The AI-Ready Reference Architecture for Angular 21 / ASP.NET Core 10 Projects
+﻿# **QuickApp** - The AI-Ready Reference Architecture for Angular 21 / ASP.NET Core 10 Projects
 
 [![MIT license](https://cdn.rawgit.com/emonney/tempa/7e9d69ad/MITLicense.png)](https://github.com/emonney/QuickApp/blob/master/LICENSE)
 [![VSIX Downloads](https://img.shields.io/visual-studio-marketplace/d/adentum.QuickApp-ASPNETCoreAngularXProjectTemplate)](https://marketplace.visualstudio.com/items?itemName=adentum.QuickApp-ASPNETCoreAngularXProjectTemplate)
@@ -219,6 +219,20 @@ Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.co
 - Password: `tempP@ss123`
 
 > **Note:** Change these passwords immediately in production!
+
+### Order Service (microservice)
+
+Order Management runs as a standalone service ([quickapp-microservices](https://github.com/raditha-codev/quickapp-microservices), `src/Services/Order`).
+The monolith validates customers/products and calls it over HTTP (`IOrderServiceClient`, configured by `OrderService:BaseUrl`).
+Shared DTOs/events come from the `external/quickapp-microservices` git submodule.
+
+```bash
+git submodule update --init
+docker compose up --build          # monolith on http://localhost:5225, order-service on http://localhost:5003 (SQLite each)
+tests/smoke/order-flow.sh          # or: tests/smoke/order-flow.sh --compose (build, run, tear down)
+```
+
+To run the monolith on SQLite outside Docker set `DatabaseProvider=Sqlite` and `ConnectionStrings__DefaultConnection="Data Source=quickapp.db"`.
 
 ---
 

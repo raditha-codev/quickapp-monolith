@@ -1,0 +1,4 @@
+[submodule "external/quickapp-microservices"]
+	path = external/quickapp-microservices
+	url = https://github.com/raditha-codev/quickapp-microservices.git
+	branch = workshop-raditha-codev
