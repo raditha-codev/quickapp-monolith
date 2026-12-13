@@ -38,20 +38,24 @@ namespace QuickApp.Server.Controllers
         {
             var allCustomers = _mapper.Map<List<CustomerVM>>(_customerService.GetAllCustomersData());
 
-            try
+            // The order-service only accepts the caller's token, so anonymous callers get customers without orders.
+            if (User.Identity?.IsAuthenticated == true)
             {
-                var ordersByCustomer = (await _ordersService.GetOrdersAsync(cancellationToken: cancellationToken))
-                    .ToLookup(o => o.CustomerId);
+                try
+                {
+                    var ordersByCustomer = (await _ordersService.GetOrdersAsync(cancellationToken: cancellationToken))
+                        .ToLookup(o => o.CustomerId);
 
-                foreach (var customer in allCustomers)
-                    customer.Orders = ordersByCustomer[customer.Id]
-                        .Select(o => new CustomerOrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
-                        .ToList();
-            }
-            catch (OrderServiceException ex)
-            {
-                // Customers remain available when the order-service is down; orders are omitted.
-                _logger.LogWarning(ex, "Unable to load customer orders from the order service");
+                    foreach (var customer in allCustomers)
+                        customer.Orders = ordersByCustomer[customer.Id]
+                            .Select(o => new CustomerOrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
+                            .ToList();
+                }
+                catch (OrderServiceException ex)
+                {
+                    // Customers remain available when the order-service is down; orders are omitted.
+                    _logger.LogWarning(ex, "Unable to load customer orders from the order service");
+                }
             }
 
             return Ok(allCustomers);

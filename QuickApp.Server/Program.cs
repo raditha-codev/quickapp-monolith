@@ -135,6 +135,9 @@ builder.Services.AddOpenIddict()
             }
         }
 
+        // The order-service validates access tokens itself, so they must be signed JWTs rather than encrypted.
+        options.DisableAccessTokenEncryption();
+
         var aspNetCoreServerBuilder = options.UseAspNetCore()
                .EnableTokenEndpointPassthrough();
 
@@ -212,7 +215,9 @@ builder.Services.AddHttpClient<IOrderServiceClient, OrderServiceClient>(client =
     client.BaseAddress = new Uri(builder.Configuration["OrderService:BaseUrl"] ??
         throw new InvalidOperationException("Configuration 'OrderService:BaseUrl' not found."));
     client.Timeout = TimeSpan.FromSeconds(10);
-});
+}).AddHttpMessageHandler<ForwardAccessTokenHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ForwardAccessTokenHandler>();
 
 // Other Services
 builder.Services.AddScoped<IEmailSender, EmailSender>();

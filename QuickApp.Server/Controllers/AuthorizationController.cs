@@ -12,6 +12,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using QuickApp.Core.Models.Account;
 using QuickApp.Core.Services.Account;
+using QuickApp.Server.Configuration;
 using System.Security.Claims;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -112,6 +113,7 @@ namespace QuickApp.Server.Controllers
         {
             var principal = await _signInManager.CreateUserPrincipalAsync(user);
             principal.SetScopes(scopes);
+            principal.SetResources(OidcServerConfig.OrderServiceResource);
 
             var identity = principal.Identity as ClaimsIdentity
                 ?? throw new InvalidOperationException("The ClaimsPrincipal's Identity is null.");

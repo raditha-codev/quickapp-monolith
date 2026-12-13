@@ -15,6 +15,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Data Source=/app/data/orders.db
       SeedDemoData: "true"
+      # Tokens are issued by the monolith: discovery goes over the compose network,
+      # while their issuer is the public URL the client used to sign in.
+      Auth__Authority: http://quickapp:8080/
+      Auth__ValidIssuer: http://localhost:5225/
+      Auth__RequireHttpsMetadata: "false"
     volumes:
       - order_data:/app/data
     healthcheck:
