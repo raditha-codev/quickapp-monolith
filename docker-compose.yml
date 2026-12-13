@@ -10,7 +10,7 @@ services:
       context: ./external/quickapp-microservices/src
       dockerfile: Services/Order/Order.API/Dockerfile
     ports:
-      - "5003:5003"
+      - "127.0.0.1:5003:5003"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__DefaultConnection: Data Source=/app/data/orders.db
@@ -28,7 +28,7 @@ services:
       context: .
       dockerfile: QuickApp.Server/Dockerfile
     ports:
-      - "5225:8080"
+      - "127.0.0.1:5225:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       DatabaseProvider: Sqlite
