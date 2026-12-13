@@ -232,6 +232,24 @@ docker compose up --build          # monolith on http://localhost:5225, order-se
 tests/smoke/order-flow.sh          # or: tests/smoke/order-flow.sh --compose (build, run, tear down)
 ```
 
+The order-service only accepts the signed-in user's access token (audience `order-service`); the monolith forwards it on every order call.
+Configure the order-service with `Auth__Authority` pointing at the monolith (see `docker-compose.yml`).
+
+#### Upgrading a database that already has orders
+
+The `ExtractOrdersToOrderService` migration drops `AppOrders` and `AppOrderDetails`. Copy existing orders first:
+
+1. Stop the old monolith so no new orders are written.
+2. Start the order-service once with `SeedDemoData=false` so it creates its empty database.
+3. Copy the orders (ids are preserved; add `--dry-run` to preview, re-running is safe):
+   ```bash
+   dotnet run tools/migrate-orders.cs -- \
+     --source "Server=...;Database=QuickApp;..." \
+     --target "Data Source=/path/to/orders.db"
+   ```
+4. Deploy the new monolith; its startup migration then drops the legacy tables. On SQL Server it refuses to run
+   (and the monolith fails to start) while `AppOrders` holds orders the script has not copied.
+
 To run the monolith on SQLite outside Docker set `DatabaseProvider=Sqlite` and `ConnectionStrings__DefaultConnection="Data Source=quickapp.db"`.
 
 ---

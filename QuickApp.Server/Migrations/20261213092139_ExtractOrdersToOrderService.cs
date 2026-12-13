@@ -1,4 +1,5 @@
 ﻿using System;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,11 +12,28 @@ namespace QuickApp.Server.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Order data now lives in the order-service. Refuse to drop orders that tools/migrate-orders.cs has not copied.
+            if (migrationBuilder.IsSqlServer())
+            {
+                migrationBuilder.Sql("""
+                    IF EXISTS (SELECT 1 FROM AppOrders)
+                    BEGIN
+                        IF OBJECT_ID('OrdersCopiedToOrderService') IS NULL
+                            THROW 50000, 'AppOrders still holds orders. Copy them to the order-service with tools/migrate-orders.cs before upgrading.', 1;
+                        EXEC('IF EXISTS (SELECT 1 FROM AppOrders WHERE Id > (SELECT MAX(LastOrderId) FROM OrdersCopiedToOrderService))
+                            THROW 50000, ''AppOrders has orders newer than the last copy. Re-run tools/migrate-orders.cs before upgrading.'', 1;');
+                    END
+                    """);
+            }
+
             migrationBuilder.DropTable(
                 name: "AppOrderDetails");
 
             migrationBuilder.DropTable(
                 name: "AppOrders");
+
+            if (migrationBuilder.IsSqlServer())
+                migrationBuilder.Sql("DROP TABLE IF EXISTS OrdersCopiedToOrderService;");
         }
 
         /// <inheritdoc />
