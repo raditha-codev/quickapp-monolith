@@ -22,7 +22,8 @@ namespace QuickApp.Core.Services.Shop
             var uri = query.Count == 0 ? OrdersPath : $"{OrdersPath}?{string.Join('&', query)}";
 
             using var response = await SendAsync(() => httpClient.GetAsync(uri, cancellationToken));
-            return await ReadAsync<List<OrderDto>>(response, cancellationToken) ?? [];
+            await EnsureSuccessAsync(response, cancellationToken);
+            return await response.Content.ReadFromJsonAsync<List<OrderDto>>(cancellationToken) ?? [];
         }
 
         public async Task<OrderDto?> GetOrderAsync(int id, CancellationToken cancellationToken = default)
