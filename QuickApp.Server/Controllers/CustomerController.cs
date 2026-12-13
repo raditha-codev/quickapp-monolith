@@ -44,7 +44,9 @@ namespace QuickApp.Server.Controllers
                     .ToLookup(o => o.CustomerId);
 
                 foreach (var customer in allCustomers)
-                    customer.Orders = _mapper.Map<List<OrderVM>>(ordersByCustomer[customer.Id]);
+                    customer.Orders = ordersByCustomer[customer.Id]
+                        .Select(o => new OrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
+                        .ToList();
             }
             catch (OrderServiceException ex)
             {
