@@ -100,7 +100,7 @@ namespace QuickApp.Server.Controllers
             catch (OrderServiceException ex)
             {
                 _logger.LogError(ex, "Order service call failed");
-                return Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway);
+                return Problem("The order service request failed.", statusCode: StatusCodes.Status502BadGateway);
             }
         }
     }
