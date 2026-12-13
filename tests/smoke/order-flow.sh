@@ -35,7 +35,7 @@ request() {
   local out status
   out=$(curl -sS -w '\n%{http_code}' "$@")
   status=${out##*$'\n'}
-  [[ "$status" == "$expected" ]] || fail "expected HTTP $expected, got $status for: $* -> ${out%$'\n'*}"
+  [[ "$status" == "$expected" ]] || fail "expected HTTP $expected, got $status for: $(sed -E 's/Bearer [^ ]+/Bearer ***/g' <<<"$*") -> ${out%$'\n'*}"
   printf '%s' "${out%$'\n'*}"
 }
 
