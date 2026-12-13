@@ -72,7 +72,7 @@ namespace QuickApp.Core.Services.Shop
             {
                 throw new OrderServiceException("The order service is unavailable.", ex);
             }
-            catch (TaskCanceledException ex) when (!ex.CancellationToken.IsCancellationRequested)
+            catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
             {
                 throw new OrderServiceException("The order service did not respond in time.", ex);
             }
