@@ -7,7 +7,7 @@
 // Order and line ids are preserved, so the monolith's customer/product/cashier references stay valid.
 // On success it records the copy in OrdersCopiedToOrderService in the source database; the monolith migration
 // refuses to drop the legacy tables while they hold orders that were not copied.
-// Re-running is safe: orders already present with the same customer and creation date are skipped;
+// Re-running is safe: orders copied by an earlier run are skipped, or copied again if they changed in the monolith since;
 // any other id collision aborts the run without writing anything.
 #:package Microsoft.Data.SqlClient@6.1.8
 #:package Microsoft.Data.Sqlite@10.0.16
@@ -60,31 +60,45 @@ await sqlite.OpenAsync();
 if (await ScalarAsync(sqlite, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('Orders', 'OrderDetails')") is not 2L)
     return Fail("Target has no Orders/OrderDetails tables. Start the order-service once so it applies its migrations, then re-run.");
 
-var existingOrders = new Dictionary<int, (int CustomerId, DateTime CreatedDate)>();
-await using (var reader = await Command(sqlite, null, "SELECT Id, CustomerId, CreatedDate FROM Orders").ExecuteReaderAsync())
+var existingOrders = new Dictionary<int, LegacyOrder>();
+await using (var reader = await Command(sqlite, null,
+    "SELECT Id, CustomerId, CashierId, Discount, Comments, CreatedBy, UpdatedBy, CreatedDate, UpdatedDate FROM Orders").ExecuteReaderAsync())
 {
     while (await reader.ReadAsync())
-        existingOrders[reader.GetInt32(0)] = (reader.GetInt32(1), reader.GetDateTime(2));
+        existingOrders[reader.GetInt32(0)] = new LegacyOrder(reader.GetInt32(0), reader.GetInt32(1), NullableString(reader, 2), reader.GetDecimal(3),
+            NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), reader.GetDateTime(7), reader.GetDateTime(8));
 }
-var existingDetailIds = new HashSet<int>();
-await using (var reader = await Command(sqlite, null, "SELECT Id FROM OrderDetails").ExecuteReaderAsync())
+var existingDetails = new List<LegacyDetail>();
+await using (var reader = await Command(sqlite, null,
+    "SELECT Id, OrderId, ProductId, UnitPrice, Quantity, Discount, CreatedBy, UpdatedBy, CreatedDate, UpdatedDate FROM OrderDetails").ExecuteReaderAsync())
 {
     while (await reader.ReadAsync())
-        existingDetailIds.Add(reader.GetInt32(0));
+        existingDetails.Add(new LegacyDetail(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetDecimal(3), reader.GetInt32(4),
+            reader.GetDecimal(5), NullableString(reader, 6), NullableString(reader, 7), reader.GetDateTime(8), reader.GetDateTime(9)));
 }
 
-var alreadyCopied = orders.Where(o => existingOrders.TryGetValue(o.Id, out var e) && e.CustomerId == o.CustomerId && e.CreatedDate == o.CreatedDate)
+// An order with the same id, customer and creation date came from an earlier run of this script.
+var previouslyCopied = orders.Where(o => existingOrders.TryGetValue(o.Id, out var e) && e.CustomerId == o.CustomerId && e.CreatedDate == o.CreatedDate)
     .Select(o => o.Id).ToHashSet();
-var conflicts = orders.Where(o => existingOrders.ContainsKey(o.Id) && !alreadyCopied.Contains(o.Id)).Select(o => $"order {o.Id}")
-    .Concat(details.Where(d => !alreadyCopied.Contains(d.OrderId) && existingDetailIds.Contains(d.Id)).Select(d => $"order line {d.Id}"))
+var existingDetailOrder = existingDetails.ToDictionary(d => d.Id, d => d.OrderId);
+var conflicts = orders.Where(o => existingOrders.ContainsKey(o.Id) && !previouslyCopied.Contains(o.Id)).Select(o => $"order {o.Id}")
+    .Concat(details.Where(d => existingDetailOrder.TryGetValue(d.Id, out var orderId) && !previouslyCopied.Contains(orderId))
+        .Select(d => $"order line {d.Id}"))
     .ToList();
 if (conflicts.Count > 0)
     return Fail($"The order-service already holds different data under these ids: {string.Join(", ", conflicts.Take(20))}" +
         $"{(conflicts.Count > 20 ? ", ..." : "")}. Migrate into an empty order-service database (SeedDemoData=false).");
 
-var toCopy = orders.Where(o => !alreadyCopied.Contains(o.Id)).ToList();
-var detailsToCopy = details.Where(d => !alreadyCopied.Contains(d.OrderId)).ToList();
-Console.WriteLine($"Skipping {alreadyCopied.Count} orders already in the order-service; copying {toCopy.Count} orders, {detailsToCopy.Count} order lines.");
+// Orders edited in the monolith since the last run (order fields or any line) are copied again.
+var sourceLines = details.ToLookup(d => d.OrderId);
+var targetLines = existingDetails.ToLookup(d => d.OrderId);
+var unchanged = previouslyCopied.Where(id => existingOrders[id] == orders.First(o => o.Id == id) &&
+        sourceLines[id].OrderBy(d => d.Id).SequenceEqual(targetLines[id].OrderBy(d => d.Id)))
+    .ToHashSet();
+var toRefresh = previouslyCopied.Except(unchanged).ToList();
+var toCopy = orders.Where(o => !unchanged.Contains(o.Id)).ToList();
+var detailsToCopy = details.Where(d => !unchanged.Contains(d.OrderId)).ToList();
+Console.WriteLine($"Unchanged since the last run: {unchanged.Count} orders. Copying {toCopy.Count} orders ({toRefresh.Count} updated), {detailsToCopy.Count} order lines.");
 
 if (dryRun)
 {
@@ -94,6 +108,11 @@ if (dryRun)
 
 await using (var tx = (SqliteTransaction)await sqlite.BeginTransactionAsync())
 {
+    foreach (var id in toRefresh)
+    {
+        await Command(sqlite, tx, "DELETE FROM OrderDetails WHERE OrderId = $id", ("$id", id)).ExecuteNonQueryAsync();
+        await Command(sqlite, tx, "DELETE FROM Orders WHERE Id = $id", ("$id", id)).ExecuteNonQueryAsync();
+    }
     foreach (var o in toCopy)
     {
         await Command(sqlite, tx, """
