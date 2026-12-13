@@ -19,6 +19,8 @@ RUN dotnet remove QuickApp.Server/QuickApp.Server.csproj reference ../quickapp.c
 COPY ["QuickApp.Server/", "QuickApp.Server/"]
 COPY ["QuickApp.Core/", "QuickApp.Core/"]
 COPY ["external/quickapp-microservices/src/Shared/Shared.Contracts/", "external/quickapp-microservices/src/Shared/Shared.Contracts/"]
+# Copy the client bundle before publishing so MapStaticAssets includes it in the static assets manifest.
+COPY --from=client /client/dist/quickapp.client/browser QuickApp.Server/wwwroot/
 RUN dotnet remove QuickApp.Server/QuickApp.Server.csproj reference ../quickapp.client/quickapp.client.esproj \
     && dotnet publish QuickApp.Server/QuickApp.Server.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
@@ -26,7 +28,6 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 RUN mkdir -p /app/data /app/Logs && chown -R $APP_UID /app/data /app/Logs
 COPY --from=build /app/publish .
-COPY --from=client /client/dist/quickapp.client/browser ./wwwroot
 USER $APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     DatabaseProvider=Sqlite \
