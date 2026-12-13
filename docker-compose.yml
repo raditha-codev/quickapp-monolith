@@ -1,0 +1,51 @@
+# Local development: QuickApp monolith + standalone order-service, each with its own SQLite database.
+#   git submodule update --init
+#   docker compose up --build
+#   tests/smoke/order-flow.sh
+name: quickapp
+
+services:
+  order-service:
+    build:
+      context: ./external/quickapp-microservices/src
+      dockerfile: Services/Order/Order.API/Dockerfile
+    ports:
+      - "127.0.0.1:5003:5003"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Data Source=/app/data/orders.db
+      SeedDemoData: "true"
+      # Tokens are issued by the monolith: discovery goes over the compose network,
+      # while their issuer is the public URL the client used to sign in.
+      Auth__Authority: http://quickapp:8080/
+      Auth__ValidIssuer: http://localhost:5225/
+      Auth__RequireHttpsMetadata: "false"
+    volumes:
+      - order_data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5003'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  quickapp:
+    build:
+      context: .
+      dockerfile: QuickApp.Server/Dockerfile
+    ports:
+      - "127.0.0.1:5225:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DatabaseProvider: Sqlite
+      ConnectionStrings__DefaultConnection: Data Source=/app/data/quickapp.db
+      OrderService__BaseUrl: http://order-service:5003/
+      OIDC__AllowInsecureHttp: "true"
+    volumes:
+      - quickapp_data:/app/data
+    depends_on:
+      order-service:
+        condition: service_healthy
+
+volumes:
+  order_data:
+  quickapp_data:

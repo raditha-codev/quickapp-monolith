@@ -21,21 +21,44 @@ namespace QuickApp.Server.Controllers
         private readonly ILogger _logger;
         private readonly IEmailSender _emailSender;
         private readonly ICustomerService _customerService;
+        private readonly IOrdersService _ordersService;
 
         public CustomerController(IMapper mapper, ILogger<CustomerController> logger, IEmailSender emailSender,
-            ICustomerService customerService)
+            ICustomerService customerService, IOrdersService ordersService)
         {
             _mapper = mapper;
             _logger = logger;
             _emailSender = emailSender;
             _customerService = customerService;
+            _ordersService = ordersService;
         }
 
         [HttpGet]
-        public IActionResult Get()
+        public async Task<IActionResult> Get(CancellationToken cancellationToken)
         {
-            var allCustomers = _customerService.GetAllCustomersData();
-            return Ok(_mapper.Map<IEnumerable<CustomerVM>>(allCustomers));
+            var allCustomers = _mapper.Map<List<CustomerVM>>(_customerService.GetAllCustomersData());
+
+            // The order-service only accepts the caller's token, so anonymous callers get customers without orders.
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                try
+                {
+                    var ordersByCustomer = (await _ordersService.GetOrdersAsync(cancellationToken: cancellationToken))
+                        .ToLookup(o => o.CustomerId);
+
+                    foreach (var customer in allCustomers)
+                        customer.Orders = ordersByCustomer[customer.Id]
+                            .Select(o => new CustomerOrderVM { Id = o.Id, Discount = o.Discount, Comments = o.Comments })
+                            .ToList();
+                }
+                catch (OrderServiceException ex)
+                {
+                    // Customers remain available when the order-service is down; orders are omitted.
+                    _logger.LogWarning(ex, "Unable to load customer orders from the order service");
+                }
+            }
+
+            return Ok(allCustomers);
         }
 
         [HttpGet("throw")]

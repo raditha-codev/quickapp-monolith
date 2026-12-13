@@ -11,6 +11,7 @@ using QuickApp.Core.Models.Shop;
 using QuickApp.Core.Services.Account;
 using QuickApp.Server.ViewModels.Account;
 using QuickApp.Server.ViewModels.Shop;
+using Shared.Contracts.DTOs.Orders;
 
 namespace QuickApp.Server.Configuration
 {
@@ -52,13 +53,15 @@ namespace QuickApp.Server.Configuration
                 .ConvertUsing(s => ((PermissionVM)ApplicationPermissions.GetPermissionByValue(s.ClaimValue))!);
 
             CreateMap<Customer, CustomerVM>()
-                .ReverseMap();
+                .ForMember(d => d.Orders, map => map.Ignore());
+            CreateMap<CustomerVM, Customer>();
 
             CreateMap<Product, ProductVM>()
                 .ReverseMap();
 
-            CreateMap<Order, OrderVM>()
-                .ReverseMap();
+            CreateMap<OrderDto, OrderVM>()
+                .ForMember(d => d.OrderDetails, map => map.MapFrom(s => s.Details));
+            CreateMap<OrderDetailDto, OrderDetailVM>();
         }
     }
 }

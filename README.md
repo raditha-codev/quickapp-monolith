@@ -1,4 +1,4 @@
-# **QuickApp** - The AI-Ready Reference Architecture for Angular 21 / ASP.NET Core 10 Projects
+﻿# **QuickApp** - The AI-Ready Reference Architecture for Angular 21 / ASP.NET Core 10 Projects
 
 [![MIT license](https://cdn.rawgit.com/emonney/tempa/7e9d69ad/MITLicense.png)](https://github.com/emonney/QuickApp/blob/master/LICENSE)
 [![VSIX Downloads](https://img.shields.io/visual-studio-marketplace/d/adentum.QuickApp-ASPNETCoreAngularXProjectTemplate)](https://marketplace.visualstudio.com/items?itemName=adentum.QuickApp-ASPNETCoreAngularXProjectTemplate)
@@ -219,6 +219,38 @@ Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.co
 - Password: `tempP@ss123`
 
 > **Note:** Change these passwords immediately in production!
+
+### Order Service (microservice)
+
+Order Management runs as a standalone service ([quickapp-microservices](https://github.com/raditha-codev/quickapp-microservices), `src/Services/Order`).
+The monolith validates customers/products and calls it over HTTP (`IOrderServiceClient`, configured by `OrderService:BaseUrl`).
+Shared DTOs/events come from the `external/quickapp-microservices` git submodule.
+
+```bash
+git submodule update --init
+docker compose up --build          # monolith on http://localhost:5225, order-service on http://localhost:5003 (SQLite each)
+tests/smoke/order-flow.sh          # or: tests/smoke/order-flow.sh --compose (build, run, tear down)
+```
+
+The order-service only accepts the signed-in user's access token (audience `order-service`); the monolith forwards it on every order call.
+Configure the order-service with `Auth__Authority` pointing at the monolith (see `docker-compose.yml`).
+
+#### Upgrading a database that already has orders
+
+The `ExtractOrdersToOrderService` migration drops `AppOrders` and `AppOrderDetails`. Copy existing orders first:
+
+1. Stop the old monolith so no new orders are written.
+2. Start the order-service once with `SeedDemoData=false` so it creates its empty database.
+3. Copy the orders (ids are preserved; add `--dry-run` to preview, re-running is safe):
+   ```bash
+   dotnet run tools/migrate-orders.cs -- \
+     --source "Server=...;Database=QuickApp;..." \
+     --target "Data Source=/path/to/orders.db"
+   ```
+4. Deploy the new monolith; its startup migration then drops the legacy tables. On SQL Server it refuses to run
+   (and the monolith fails to start) while `AppOrders` holds orders the script has not copied.
+
+To run the monolith on SQLite outside Docker set `DatabaseProvider=Sqlite` and `ConnectionStrings__DefaultConnection="Data Source=quickapp.db"`.
 
 ---
 

@@ -20,4 +20,9 @@
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Shared inter-service contracts (git submodule: external/quickapp-microservices) -->
+    <ProjectReference Include="..\external\quickapp-microservices\src\Shared\Shared.Contracts\Shared.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>

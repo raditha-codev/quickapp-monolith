@@ -14,6 +14,7 @@ namespace QuickApp.Server.Configuration
         public const string ServerName = "QuickApp API";
         public const string QuickAppClientID = "quickapp_spa";
         public const string SwaggerClientID = "swagger_ui";
+        public const string OrderServiceResource = "order-service";
 
         public static async Task RegisterClientApplicationsAsync(IServiceProvider provider)
         {

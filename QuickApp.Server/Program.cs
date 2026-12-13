@@ -1,4 +1,4 @@
-// ---------------------------------------
+﻿// ---------------------------------------
 // Email: quickapp@ebenmonney.com
 // Templates: www.ebenmonney.com/templates
 // (c) 2024 www.ebenmonney.com/mit-license
@@ -34,9 +34,15 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 var migrationsAssembly = typeof(Program).GetTypeInfo().Assembly.GetName().Name;
 
+var databaseProvider = builder.Configuration["DatabaseProvider"] ?? "SqlServer";
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
-    options.UseSqlServer(connectionString, b => b.MigrationsAssembly(migrationsAssembly));
+    if (databaseProvider.Equals("Sqlite", StringComparison.OrdinalIgnoreCase))
+        options.UseSqlite(connectionString);
+    else
+        options.UseSqlServer(connectionString, b => b.MigrationsAssembly(migrationsAssembly));
+
     options.UseOpenIddict();
 });
 
@@ -129,8 +135,15 @@ builder.Services.AddOpenIddict()
             }
         }
 
-        options.UseAspNetCore()
+        // The order-service validates access tokens itself, so they must be signed JWTs rather than encrypted.
+        options.DisableAccessTokenEncryption();
+
+        var aspNetCoreServerBuilder = options.UseAspNetCore()
                .EnableTokenEndpointPassthrough();
+
+        // Local docker-compose runs plain HTTP behind no TLS terminator; never disable outside Development.
+        if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("OIDC:AllowInsecureHttp"))
+            aspNetCoreServerBuilder.DisableTransportSecurityRequirement();
     })
     .AddValidation(options =>
     {
@@ -195,6 +208,16 @@ builder.Services.AddScoped<IUserRoleService, UserRoleService>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IOrdersService, OrdersService>();
+
+// Order data is owned by the standalone order-service (quickapp-microservices)
+builder.Services.AddHttpClient<IOrderServiceClient, OrderServiceClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["OrderService:BaseUrl"] ??
+        throw new InvalidOperationException("Configuration 'OrderService:BaseUrl' not found."));
+    client.Timeout = TimeSpan.FromSeconds(10);
+}).AddHttpMessageHandler<ForwardAccessTokenHandler>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<ForwardAccessTokenHandler>();
 
 // Other Services
 builder.Services.AddScoped<IEmailSender, EmailSender>();

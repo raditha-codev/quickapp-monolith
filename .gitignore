@@ -366,3 +366,7 @@ FodyWeavers.xsd
 **/Properties/PublishProfiles/
 QuickApp.Server/ReadMe.html
 QuickApp.sln.licenseheader
+# SQLite (local / docker development)
+*.db
+*.db-shm
+*.db-wal

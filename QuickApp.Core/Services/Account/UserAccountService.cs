@@ -8,17 +8,21 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using QuickApp.Core.Infrastructure;
 using QuickApp.Core.Models.Account;
+using QuickApp.Core.Services.Shop;
 
 namespace QuickApp.Core.Services.Account
 {
     public class UserAccountService : IUserAccountService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IOrderServiceClient _orderServiceClient;
         private readonly UserManager<ApplicationUser> _userManager;
 
-        public UserAccountService(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+        public UserAccountService(ApplicationDbContext context, UserManager<ApplicationUser> userManager,
+            IOrderServiceClient orderServiceClient)
         {
             _context = context;
+            _orderServiceClient = orderServiceClient;
             _userManager = userManager;
         }
 
@@ -189,8 +193,15 @@ namespace QuickApp.Core.Services.Account
         {
             var errors = new List<string>();
 
-            if (await _context.Orders.Where(o => o.CashierId == userId).AnyAsync())
-                errors.Add("User has associated orders");
+            try
+            {
+                if ((await _orderServiceClient.GetOrdersAsync(cashierId: userId)).Count > 0)
+                    errors.Add("User has associated orders");
+            }
+            catch (OrderServiceException)
+            {
+                errors.Add("Unable to verify the user's orders. The order service is unavailable");
+            }
 
             //canDelete = !await ; //Do other tests...
 
